@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>glsl-transitions — Copy-Paste WebGL &amp; GLSL Transition Gallery</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --panel: #10141f;
+      --border: #20283a;
+      --text: #eef2f8;
+      --muted: #8f9bb3;
+      --accent: #e5a93b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 20px 60px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .sub { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+    .star-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(229, 169, 59, 0.2), rgba(229, 169, 59, 0.08));
+      border: 1px solid rgba(229, 169, 59, 0.5);
+      color: #fde68a;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .stage {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .stage { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .preset-list { display: flex; flex-direction: column; gap: 6px; }
+    .preset-btn {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .preset-btn:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+    .preset-btn.active {
+      background: rgba(229, 169, 59, 0.14);
+      border-color: rgba(229, 169, 59, 0.5);
+      color: var(--text);
+    }
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #05070b;
+    }
+    #gl { width: 100%; height: 100%; display: block; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      margin-top: 14px;
+    }
+    .ctrl { flex: 1; min-width: 160px; }
+    .ctrl label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .ctrl input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #171d2c;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); color: #080a0f; border-color: var(--accent); }
+    pre {
+      margin: 14px 0 0;
+      background: #07090e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>glsl-transitions</h1>
+        <div class="sub">Zero-dependency WebGL &amp; GLSL image/page-wipe transition gallery. Test live, copy the shader, drop into Three.js.</div>
+      </div>
+      <a class="star-cta" href="https://github.com/5UM-4N/glsl-transitions" target="_blank" rel="noreferrer">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        Star on GitHub
+      </a>
+    </header>
+
+    <div class="stage">
+      <aside class="panel">
+        <div id="presetList" class="preset-list"></div>
+      </aside>
+      <main class="panel">
+        <div class="canvas-box"><canvas id="gl"></canvas></div>
+        <div class="controls">
+          <div class="ctrl">
+            <label>Progress <span id="vProg">0.50</span></label>
+            <input id="prog" type="range" min="0" max="1" step="0.01" value="0.5" />
+          </div>
+          <div class="ctrl">
+            <label>Intensity <span id="vInt">0.35</span></label>
+            <input id="intensity" type="range" min="0.05" max="1" step="0.01" value="0.35" />
+          </div>
+          <button id="loopBtn" class="btn" type="button">Auto Loop: On</button>
+          <button id="copyBtn" class="btn primary" type="button">Copy GLSL</button>
+        </div>
+        <pre id="codeOut"></pre>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.170.0/build/three.module.js";
+
+    const SHADERS = [
+      {
+        name: "Liquid Displacement",
+        code: `vec2 disp = vec2(sin(uv.y * 14.0 + uProgress * 6.28), cos(uv.x * 14.0)) * uIntensity * sin(uProgress * 3.14159);
+vec4 a = texture2D(uTexA, uv + disp * uProgress);
+vec4 b = texture2D(uTexB, uv - disp * (1.0 - uProgress));
+gl_FragColor = mix(a, b, smoothstep(0.1, 0.9, uProgress));`,
+      },
+      {
+        name: "RGB Chromatic Split",
+        code: `float amt = uIntensity * 0.12 * sin(uProgress * 3.14159);
+vec4 a = vec4(texture2D(uTexA, uv + vec2(amt, 0.0)).r, texture2D(uTexA, uv).g, texture2D(uTexA, uv - vec2(amt, 0.0)).b, 1.0);
+vec4 b = vec4(texture2D(uTexB, uv - vec2(amt, 0.0)).r, texture2D(uTexB, uv).g, texture2D(uTexB, uv + vec2(amt, 0.0)).b, 1.0);
+gl_FragColor = mix(a, b, uProgress);`,
+      },
+      {
+        name: "Halftone Dissolve",
+        code: `float cell = 18.0 + uIntensity * 24.0;
+vec2 grid = fract(uv * cell) - 0.5;
+float d = length(grid);
+float mask = step(d, uProgress * 0.85);
+gl_FragColor = mix(texture2D(uTexA, uv), texture2D(uTexB, uv), mask);`,
+      },
+      {
+        name: "Radial Ripple",
+        code: `vec2 c = uv - 0.5;
+float dist = length(c);
+float wave = sin(dist * 28.0 - uProgress * 12.0) * 0.04 * uIntensity * sin(uProgress * 3.14159);
+vec2 uvd = uv + normalize(c + 1e-4) * wave;
+gl_FragColor = mix(texture2D(uTexA, uvd), texture2D(uTexB, uvd), smoothstep(dist - 0.15, dist + 0.15, uProgress * 0.9));`,
+      },
+      {
+        name: "Swirl Vortex",
+        code: `vec2 c = uv - 0.5;
+float dist = length(c);
+float ang = (1.0 - smoothstep(0.0, 0.75, dist)) * uIntensity * 5.0 * sin(uProgress * 3.14159);
+float s = sin(ang), cs = cos(ang);
+vec2 rot = mat2(cs, -s, s, cs) * c + 0.5;
+gl_FragColor = mix(texture2D(uTexA, rot), texture2D(uTexB, rot), uProgress);`,
+      },
+      {
+        name: "Diagonal Curtain Wipe",
+        code: `float diag = (uv.x * 0.65 + uv.y * 0.35);
+float edge = smoothstep(uProgress - 0.08 * uIntensity, uProgress + 0.08 * uIntensity, diag);
+gl_FragColor = mix(texture2D(uTexB, uv), texture2D(uTexA, uv), edge);`,
+      },
+      {
+        name: "Pixelate Morph",
+        code: `float px = mix(1.0, 48.0 * uIntensity + 6.0, sin(uProgress * 3.14159));
+vec2 puv = floor(uv * px * 4.0) / (px * 4.0);
+gl_FragColor = mix(texture2D(uTexA, puv), texture2D(uTexB, puv), uProgress);`,
+      },
+      {
+        name: "Ember Burn",
+        code: `float n = fract(sin(dot(floor(uv * 32.0), vec2(12.9898, 78.233))) * 43758.5453);
+float p = uProgress * 1.2 - 0.1;
+float mask = smoothstep(p - 0.06, p + 0.06, uv.x + (n - 0.5) * uIntensity * 0.35);
+vec4 col = mix(texture2D(uTexB, uv), texture2D(uTexA, uv), mask);
+float ember = (1.0 - abs(mask - 0.5) * 2.0) * sin(uProgress * 3.14159);
+gl_FragColor = col + vec4(0.95, 0.45, 0.1, 0.0) * ember * 0.8;`,
+      },
+    ];
+
+    function makeTexture(label, bg1, bg2, accent) {
+      const c = document.createElement("canvas");
+      c.width = 1024; c.height = 576;
+      const ctx = c.getContext("2d");
+      const g = ctx.createLinearGradient(0, 0, 1024, 576);
+      g.addColorStop(0, bg1); g.addColorStop(1, bg2);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 576);
+      ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        ctx.arc(512, 288, 40 + i * 36, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "700 68px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, 512, 310);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const canvas = document.getElementById("gl");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    const uniforms = {
+      uTexA: { value: makeTexture("SCENE ALPHA", "#0f172a", "#1e3a8a", "rgba(56,189,248,0.35)") },
+      uTexB: { value: makeTexture("SCENE BETA", "#1c1917", "#78350f", "rgba(251,191,36,0.35)") },
+      uProgress: { value: 0.5 },
+      uIntensity: { value: 0.35 },
+    };
+
+    const vert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position, 1.0); }`;
+    let activeIdx = 0;
+
+    function buildFrag(snippet) {
+      return `uniform sampler2D uTexA; uniform sampler2D uTexB; uniform float uProgress; uniform float uIntensity;
+      varying vec2 vUv;
+      void main(){ vec2 uv = vUv;\n${snippet}\n}`;
+    }
+
+    const mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: buildFrag(SHADERS[0].code), uniforms });
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+
+    const listEl = document.getElementById("presetList");
+    const codeOut = document.getElementById("codeOut");
+    const progEl = document.getElementById("prog");
+    const intEl = document.getElementById("intensity");
+    const vProg = document.getElementById("vProg");
+    const vInt = document.getElementById("vInt");
+    const loopBtn = document.getElementById("loopBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    let autoLoop = true;
+
+    function selectShader(idx) {
+      activeIdx = idx;
+      listEl.querySelectorAll(".preset-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+      mat.fragmentShader = buildFrag(SHADERS[idx].code);
+      mat.needsUpdate = true;
+      codeOut.textContent = SHADERS[idx].code;
+    }
+
+    SHADERS.forEach((s, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-btn" + (idx === 0 ? " active" : "");
+      btn.textContent = `${idx + 1}. ${s.name}`;
+      btn.addEventListener("click", () => selectShader(idx));
+      listEl.appendChild(btn);
+    });
+    selectShader(0);
+
+    progEl.addEventListener("input", () => {
+      autoLoop = false;
+      loopBtn.textContent = "Auto Loop: Off";
+      uniforms.uProgress.value = +progEl.value;
+      vProg.textContent = (+progEl.value).toFixed(2);
+    });
+    intEl.addEventListener("input", () => {
+      uniforms.uIntensity.value = +intEl.value;
+      vInt.textContent = (+intEl.value).toFixed(2);
+    });
+    loopBtn.addEventListener("click", () => {
+      autoLoop = !autoLoop;
+      loopBtn.textContent = `Auto Loop: ${autoLoop ? "On" : "Off"}`;
+    });
+    copyBtn.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(SHADERS[activeIdx].code);
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = "Copy GLSL"; }, 1200);
+    });
+
+    function resize() {
+      const w = canvas.clientWidth || 800;
+      const h = canvas.clientHeight || 450;
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const clock = new THREE.Clock();
+    function tick() {
+      const t = clock.getElapsedTime();
+      if (autoLoop) {
+        const p = (Math.sin(t * 1.1) + 1) * 0.5;
+        uniforms.uProgress.value = p;
+        progEl.value = p.toFixed(2);
+        vProg.textContent = p.toFixed(2);
+      }
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+    }
+    tick();
+  </script>
+</body>
+</html>
